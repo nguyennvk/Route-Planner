@@ -81,17 +81,6 @@ public class CompanyController {
         return companyService.updateCompany(userId, companyId, request);
     }
     
-    @PostMapping("/{companyId}/members")
-    @ResponseStatus(HttpStatus.CREATED)
-    public MemberResponse addMember(
-        @AuthenticationPrincipal Jwt jwt,
-        @PathVariable Long companyId,
-        @Valid @RequestBody MemberRequest request
-    ) {       
-        Long userId = Long.valueOf(jwt.getSubject()); 
-        return companyService.addMember(userId, companyId, request);
-    }
-
     @GetMapping("/{companyId}/members")
     public List<MemberResponse> getMemebers(
         @AuthenticationPrincipal Jwt jwt,

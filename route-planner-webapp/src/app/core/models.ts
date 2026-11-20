@@ -58,6 +58,28 @@ export interface Member {
   joinedAt: string;
 }
 
+export type InvitationStatus = 'pending' | 'accepted' | 'declined' | 'revoked';
+
+// An invitation the owner sent: only what they typed, never whether the email has an account
+export interface Invitation {
+  invitationId: number;
+  email: string;
+  role: MemberRole;
+  status: InvitationStatus;
+  expired: boolean;
+  expiresAt: string;
+  createdAt: string;
+}
+
+// An invitation waiting for the logged-in user
+export interface MyInvitation {
+  invitationId: number;
+  companyId: number;
+  companyName: string;
+  role: MemberRole;
+  expiresAt: string;
+}
+
 export interface Address {
   id: number;
   rawAddress: string;

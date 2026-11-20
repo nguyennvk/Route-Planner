@@ -44,5 +44,8 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, Co
         """)
     Optional<CompanyMember> findMembership(Long companyId, Long userId);
 
+    // Inviting someone who is already in the company: the owner can see their members, so saying so reveals nothing
+    boolean existsByCompany_IdAndUser_EmailAndActiveTrue(Long companyId, String email);
+
 }
 

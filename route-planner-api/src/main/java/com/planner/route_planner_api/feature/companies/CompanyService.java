@@ -102,23 +102,6 @@ public class CompanyService {
         return CompanyResponse.from(company);
     }
 
-    @Transactional
-    public MemberResponse addMember(Long userId, Long companyId, MemberRequest request){
-        CompanyMember membership = companyAccess.requireMember(companyId, userId);
-        companyAccess.requireOwner(membership);
-
-        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmail(normalizedEmail)
-            .orElseThrow(() -> new ResourceNotFoundException("User", normalizedEmail));
-
-        if (companyMemberRepository.existsById(new CompanyMemberId(companyId, user.getId()))) {
-            throw new ConflictException("User is already a member of this company");   // 409
-        }
-        CompanyMember newMember = companyMemberRepository.saveAndFlush(
-            new CompanyMember(membership.getCompany(), user, request.role()));
-        return MemberResponse.from(newMember);
-    }
-
     @Transactional(readOnly = true)
     public List<MemberResponse> getMembers(Long userId, Long companyId, MemberRole role){
         CompanyMember membership = companyAccess.requireMember(companyId, userId);

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import {
   Address, AddressSuggestion, Company, Customer, CustomerRequest, Depot, Item, ItemRequest, LoginResponse,
-  FeedbackRequest, Me, Member, MemberRole, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
+  FeedbackRequest, Invitation, Me, Member, MemberRole, MyInvitation, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
   RegisterRequest, Shift, ShiftRequest, Tracking, Vehicle, VehiclePosition, VehicleRequest, VehicleType,
 } from './models';
 
@@ -46,9 +46,16 @@ export class Api {
   members(companyId: number, role?: MemberRole) {
     return this.http.get<Member[]>(`${API}/companies/${companyId}/members`, { params: params({ role }) });
   }
-  addMember(companyId: number, body: { email: string; role: MemberRole }) { return this.http.post<Member>(`${API}/companies/${companyId}/members`, body); }
   updateMember(companyId: number, userId: number, body: { role?: MemberRole; active?: boolean }) { return this.http.patch<Member>(`${API}/companies/${companyId}/members/${userId}`, body); }
   removeMember(companyId: number, userId: number) { return this.http.delete<void>(`${API}/companies/${companyId}/members/${userId}`); }
+
+  // invitations: people join by accepting, never added directly
+  invite(companyId: number, body: { email: string; role: MemberRole }) { return this.http.post<Invitation>(`${API}/companies/${companyId}/invitations`, body); }
+  invitations(companyId: number) { return this.http.get<Invitation[]>(`${API}/companies/${companyId}/invitations`); }
+  revokeInvitation(companyId: number, invitationId: number) { return this.http.delete<void>(`${API}/companies/${companyId}/invitations/${invitationId}`); }
+  myInvitations() { return this.http.get<MyInvitation[]>(`${API}/invitations`); }
+  acceptInvitation(invitationId: number) { return this.http.post<void>(`${API}/invitations/${invitationId}/accept`, null); }
+  declineInvitation(invitationId: number) { return this.http.post<void>(`${API}/invitations/${invitationId}/decline`, null); }
 
   // addresses
   suggestAddresses(rawAddress: string) { return this.http.get<AddressSuggestion[]>(`${API}/addresses/suggestion`, { params: params({ rawAddress }) }); }

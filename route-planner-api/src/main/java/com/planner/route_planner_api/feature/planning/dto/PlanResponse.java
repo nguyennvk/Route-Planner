@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.planner.route_planner_api.common.time.ZonedTime;
+import com.planner.route_planner_api.feature.addresses.Address;
 import com.planner.route_planner_api.feature.orders.Order;
 import com.planner.route_planner_api.feature.planning.Plan;
 import com.planner.route_planner_api.feature.planning.PlanStatus;
@@ -40,7 +41,9 @@ public record PlanResponse(
         LocalDateTime departureTime,
         long minutesLate,
         StopStatus status,          // pending until the driver answers: arrived, delivered, failed or skipped
-        String failureReason        // the driver's reason when status is failed
+        String failureReason,       // the driver's reason when status is failed
+        Double latitude,
+        Double longitude
     ) {}
 
     public static PlanResponse from(Plan plan, List<Route> routes, List<RouteStop> stops, List<Long> unassignedOrderIds) {
@@ -67,16 +70,19 @@ public record PlanResponse(
 
     protected static StopResponse toStop(RouteStop stop, ZoneId zone) {
         Order order = stop.getOrder();
+        Address address = order.getAddress();
         return new StopResponse(
             stop.getId(),
             stop.getSequence(),
             order.getId(),
-            order.getAddress().getRawAddress(),
+            address.getRawAddress(),
             ZonedTime.toLocalDateTime(stop.getPlannedArrival(), zone),
             ZonedTime.toLocalDateTime(stop.getPlannedDeparture(), zone),
             minutesLate(stop.getPlannedDeparture(), order.getWindowEnd()),
             stop.getStatus(),
-            stop.getFailureReason()
+            stop.getFailureReason(),
+            address.getLatitude(),
+            address.getLongitude()
         );
     }
 

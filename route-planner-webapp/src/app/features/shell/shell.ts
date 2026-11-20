@@ -28,7 +28,7 @@ const NAV: { heading: string; links: NavLink[] }[] = [
   { heading: 'Directory', links: [
     { path: 'customers', label: 'Customers', icon: 'users', ownerOnly: true },
     { path: 'items', label: 'Items', icon: 'boxes' },
-    { path: 'addresses', label: 'Addresses', icon: 'pin' },
+    { path: 'addresses', label: 'Addresses', icon: 'pin', ownerOnly: true },
   ] },
   { heading: 'Company', links: [
     { path: 'team', label: 'Team', icon: 'user', ownerOnly: true },

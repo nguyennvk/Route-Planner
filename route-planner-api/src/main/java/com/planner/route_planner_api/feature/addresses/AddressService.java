@@ -57,7 +57,8 @@ public class AddressService {
     @Transactional(readOnly = true)
     public PageResponse<CreateAddressResponse> listAddresses(
             Long userId, Long companyId, String search, int page, int size){
-        companyAccess.requireMember(companyId, userId);
+        // Owner-only: drivers get the coordinates of their own stops in the route instead of every customer's address
+        companyAccess.requireOwner(companyAccess.requireMember(companyId, userId));
 
         // Build the WHERE clause from only the filters the client sent
         Specification<Address> filters = (root, query, cb) -> {
@@ -79,19 +80,9 @@ public class AddressService {
 
     @Transactional(readOnly = true)
     public CreateAddressResponse getAddress(Long userId, Long addressId){
-        return CreateAddressResponse.from(findAddressForMember(addressId, userId));
+        return CreateAddressResponse.from(findAddressForOwner(addressId, userId));
     }
-
-    // Address exists AND the user is an active member of its company; otherwise 404 either way,
-    // so users can't probe which address ids exist in other companies
-    private Address findAddressForMember(Long addressId, Long userId){
-        Address address = addressRepository.findById(addressId)
-            .orElseThrow(() -> new ResourceNotFoundException("Address", null));
-        companyAccess.findActiveMember(address.getCompany().getId(), userId)
-            .orElseThrow(() -> new ResourceNotFoundException("Address", null));
-        return address;
-    }
-
+    
     @Transactional 
     public CreateAddressResponse changePin(Long userId, Long addressId, PinRequest request){
         PinValidation.requireInServiceArea(request.latitude(), request.longitude());

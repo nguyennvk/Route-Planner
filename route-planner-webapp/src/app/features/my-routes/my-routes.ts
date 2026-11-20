@@ -40,7 +40,6 @@ export class MyRoutes {
       routes: this.api.myRoutes(),
       vehicles: fetchAll((page) => this.api.vehicles(id, { page, size: MAX_PAGE_SIZE })),
       depots: fetchAll((page) => this.api.depots(id, { page, size: MAX_PAGE_SIZE })),
-      addresses: fetchAll((page) => this.api.addresses(id, { page, size: MAX_PAGE_SIZE })),
     }),
   });
 

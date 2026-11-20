@@ -253,6 +253,8 @@ export interface PlanStop {
   minutesLate: number;
   status: StopStatus;
   failureReason: string | null;   // the driver's reason when status is 'failed'
+  latitude: number | null;        // the stop's pin; null when its address isn't geocoded
+  longitude: number | null;
 }
 
 // The driver's answer for a stop. skipped: its order was cancelled, so nobody went there

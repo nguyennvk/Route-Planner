@@ -8,20 +8,21 @@ const address = (id: number, raw: string, normalized: string | null = null): Add
 });
 const vehicle: Vehicle = { id: 7, name: 'Van 7', type: 'van', capacityKg: 100, capacityM3: null, homeDepotId: 3, active: true };
 const depot = { id: 3, name: 'Main', address: address(9, 'Depot St') } as Depot;
-const stop = (stopId: number, sequence: number, name: string, arrival: string, minutesLate = 0) => ({
+const stop = (stopId: number, sequence: number, name: string, arrival: string, minutesLate = 0, latitude: number | null = 43.01) => ({
   stopId, sequence, orderId: stopId, name, arrivalTime: arrival, departureTime: arrival.replace(/:00:00$/, ':05:00'), minutesLate, status: 'pending' as const, failureReason: null,
+  latitude, longitude: latitude === null ? null : -79,
 });
 const route = (routeId: number, vehicleId: number, stops: PlanRoute['stops']): PlanRoute => ({ routeId, shiftId: 1, vehicleId, stops, geometry: null, assignmentStatus: 'pending', rejectionReason: null, answerOpen: true, startedAt: null, finishedAt: null, shareToken: `t${routeId}` });
 
 describe('buildDriverRoutes', () => {
-  const lookups = { vehicles: [vehicle], depots: [depot], addresses: [address(1, '1 Main St', '1 Main St, Toronto, ON'), address(2, '2 King St')] };
+  const lookups = { vehicles: [vehicle], depots: [depot] };
 
   it("keeps only this company's routes, told apart by vehicle", () => {
     const views = buildDriverRoutes([route(1, 7, []), route(2, 99, [])], lookups, 'America/Toronto');
     expect(views.map((view) => view.routeId)).toEqual([1]);
   });
 
-  it('puts stops in order, with pins from matching addresses and times on the company clock', () => {
+  it('puts stops in order, with the pin each stop carries and times on the company clock', () => {
     const [view] = buildDriverRoutes([route(1, 7, [
       stop(11, 1, '2 King St', '2026-11-09T10:00:00', 4),
       stop(10, 0, '1 Main St', '2026-11-09T09:00:00'),
@@ -31,15 +32,15 @@ describe('buildDriverRoutes', () => {
     expect(view.depot).toBe(depot);
     expect(view.date).toBe('2026-11-09');
     expect(view.stops.map((s) => s.stopId)).toEqual([10, 11]);
-    expect(view.stops[0].address).toBe('1 Main St, Toronto, ON');
-    expect(view.stops[0].latitude).toBeCloseTo(43.01);
+    expect(view.stops[0].address).toBe('1 Main St');
+    expect(view.stops[0]).toMatchObject({ latitude: 43.01, longitude: -79 });
     expect(view.firstArrival).toBe('2026-11-09T14:00:00.000Z');
     expect(view.lastDeparture).toBe('2026-11-09T15:05:00.000Z');
     expect(view.lateCount).toBe(1);
   });
 
-  it('lists a stop with no matching address, without a pin', () => {
-    const [view] = buildDriverRoutes([route(1, 7, [stop(10, 0, '5 Gone Rd', '2026-11-09T09:00:00')])], lookups, 'America/Toronto');
+  it('lists a stop whose address is not geocoded, without a pin', () => {
+    const [view] = buildDriverRoutes([route(1, 7, [stop(10, 0, '5 Gone Rd', '2026-11-09T09:00:00', 0, null)])], lookups, 'America/Toronto');
     expect(view.stops[0]).toMatchObject({ address: '5 Gone Rd', latitude: null, longitude: null });
     expect(view.unplacedCount).toBe(1);
   });
@@ -79,7 +80,7 @@ describe('nextStopId', () => {
 
 describe('buildDriverRoutes next stop', () => {
   it('only points at a stop while the route is in progress', () => {
-    const lookups = { vehicles: [vehicle], depots: [depot], addresses: [] };
+    const lookups = { vehicles: [vehicle], depots: [depot] };
     const stops = [stop(1, 0, 'A', '2026-11-02T09:00:00'), stop(2, 1, 'B', '2026-11-02T10:00:00')];
     const notStarted = buildDriverRoutes([route(1, 7, stops)], lookups, 'America/Toronto')[0];
     const started = buildDriverRoutes([{ ...route(1, 7, stops), startedAt: '2026-11-02T08:30:00' }], lookups, 'America/Toronto')[0];

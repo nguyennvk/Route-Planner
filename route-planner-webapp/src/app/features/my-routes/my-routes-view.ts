@@ -1,4 +1,4 @@
-import { Address, AssignmentStatus, Depot, PlanRoute, StopStatus, Vehicle } from '../../core/models';
+import { AssignmentStatus, Depot, PlanRoute, StopStatus, Vehicle } from '../../core/models';
 import { companyLocalToInstant, dateInZone } from '../../core/time';
 import { nextStopId } from '../../shared/stop-actions';
 import { decodePath } from '../planning/plan-view';
@@ -39,32 +39,24 @@ export interface DriverRouteView {
 export interface DriverLookups {
   vehicles: Vehicle[];
   depots: Depot[];
-  addresses: Address[];
 }
 
-// GET /drivers/me/routes covers every company the driver works for, and a route carries ids and the raw
-// address only: no company, customer or coordinates. Drivers can't read orders, but they can read the
-// company's vehicles and addresses, so:
-//   - a route belongs to this company when its vehicle is one of the company's
-//   - a stop gets its pin from the company address with the same raw text
-export function buildDriverRoutes(routes: PlanRoute[], { vehicles, depots, addresses }: DriverLookups, zone: string): DriverRouteView[] {
+// GET /drivers/me/routes covers every company the driver works for, and a route carries ids, not the company.
+// A route belongs to this company when its vehicle is one of the company's. Each stop brings its own address
+// text and pin, so the driver never needs the company's full address list (owners only)
+export function buildDriverRoutes(routes: PlanRoute[], { vehicles, depots }: DriverLookups, zone: string): DriverRouteView[] {
   const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
   const depotById = new Map(depots.map((depot) => [depot.id, depot]));
-  const addressByRaw = new Map<string, Address>();
-  for (const address of addresses) {
-    if (!addressByRaw.has(address.rawAddress)) addressByRaw.set(address.rawAddress, address);
-  }
 
   return routes.filter((route) => vehicleById.has(route.vehicleId)).map((route): DriverRouteView => {
     const vehicle = vehicleById.get(route.vehicleId)!;
     const stops = [...route.stops].sort((a, b) => a.sequence - b.sequence).map((stop): DriverStopView => {
-      const address = addressByRaw.get(stop.name);
       return {
         stopId: stop.stopId,
         sequence: stop.sequence,
-        address: address?.normalizedAddress ?? stop.name,
-        latitude: address?.latitude ?? null,
-        longitude: address?.longitude ?? null,
+        address: stop.name,
+        latitude: stop.latitude,
+        longitude: stop.longitude,
         arrival: companyLocalToInstant(stop.arrivalTime, zone),
         departure: companyLocalToInstant(stop.departureTime, zone),
         minutesLate: stop.minutesLate,

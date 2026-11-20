@@ -4,8 +4,8 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, forkJoin, map, of, throwError } from 'rxjs';
 import { Api } from '../../core/api';
+import { Auth } from '../../core/auth';
 import { CompanyContext } from '../../core/company-context';
-import { Session } from '../../core/session';
 import { Brand } from '../../shared/brand';
 import { Icon, IconName } from '../../shared/icon';
 import { LoadState } from '../../shared/load-state';
@@ -45,7 +45,7 @@ const NAV: { heading: string; links: NavLink[] }[] = [
 export class Shell {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly session = inject(Session);
+  private readonly auth = inject(Auth);
   protected readonly ctx = inject(CompanyContext);
 
   // Filled from the :companyId route segment by withComponentInputBinding()
@@ -91,12 +91,6 @@ export class Shell {
   }
 
   protected logout(): void {
-    const refreshToken = this.session.refreshToken();
-    if (refreshToken) {
-      // Best effort: the server revokes the token, but leaving must work even if that call fails
-      this.api.logout(refreshToken).subscribe({ error: () => undefined });
-    }
-    this.session.clear();
-    void this.router.navigate(['/']);
+    this.auth.logout();
   }
 }

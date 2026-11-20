@@ -3,8 +3,8 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
+import { Auth } from '../../core/auth';
 import { MyInvitation } from '../../core/models';
-import { Session } from '../../core/session';
 import { signupRole } from '../../core/signup-role';
 import { timezoneOptions } from '../../core/timezones';
 import { Brand } from '../../shared/brand';
@@ -121,7 +121,7 @@ import { LoadState } from '../../shared/load-state';
 export class CompanyList {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly session = inject(Session);
+  private readonly auth = inject(Auth);
 
   protected readonly zones = timezoneOptions();
   protected readonly runner = new FormRunner();
@@ -179,9 +179,6 @@ export class CompanyList {
   }
 
   protected logout(): void {
-    const refreshToken = this.session.refreshToken();
-    if (refreshToken) this.api.logout(refreshToken).subscribe({ error: () => undefined });
-    this.session.clear();
-    void this.router.navigate(['/']);
+    this.auth.logout();
   }
 }

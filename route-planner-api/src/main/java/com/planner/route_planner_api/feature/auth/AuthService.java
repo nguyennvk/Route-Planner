@@ -94,7 +94,6 @@ public class AuthService {
     public LoginResponse refresh(String refreshToken) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
         String accessToken = jwtService.generateAccessToken(rotation.user());
-
         return LoginResponse.returnToken(accessToken, rotation.refreshToken(), "Bearer", jwtProperties.accessTokenTtl().toSeconds());
     }
 }

@@ -1,8 +1,8 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { Observable, catchError, finalize, shareReplay, switchMap, throwError } from 'rxjs';
 import { Api } from './api';
+import { Auth } from './auth';
 import { LoginResponse } from './models';
 import { Session } from './session';
 
@@ -25,7 +25,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const session = inject(Session);
   const api = inject(Api);
-  const router = inject(Router);
+  const auth = inject(Auth);
 
   const withToken = (request: HttpRequest<unknown>, token: string | null) =>
     token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;
@@ -44,11 +44,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       return refreshInFlight.pipe(
         catchError((refreshError: unknown) => {
-          session.clear();
-          void router.navigate(['/login']);
+          // Only end the session this refresh belonged to. If the user logged out (or in again) meanwhile,
+          // there's nothing to end, and sending them to /login would be wrong
+          if (session.refreshToken() === refreshToken) auth.endSession('/login');
           return throwError(() => refreshError);
         }),
         switchMap((tokens) => {
+          // The session may have changed while the refresh was in flight. Store the new tokens only if it's still
+          // the session that asked: the old refresh token, or these tokens already stored by a parallel request
+          // sharing this refresh. Otherwise the user logged out (storing would log them back in) or another
+          // user logged in (storing would swap accounts)
+          const current = session.refreshToken();
+          if (current !== refreshToken && current !== tokens.refreshToken) {
+            return throwError(() => error);
+          }
           session.store(tokens);
           // A second 401 here reaches the caller as a normal error: the session itself is still good
           return next(withToken(req, tokens.accessToken));

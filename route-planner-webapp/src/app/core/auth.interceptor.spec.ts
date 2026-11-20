@@ -79,6 +79,42 @@ describe('authInterceptor', () => {
     expect(session.loggedIn()).toBe(false);
   });
 
+  it('does not log back in when the user logged out while a refresh was in flight', () => {
+    let failed = false;
+    http.get('/api/v1/companies').subscribe({ error: () => (failed = true) });
+    backend.expectOne('/api/v1/companies').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const refresh = backend.expectOne('/api/v1/auth/refresh');
+
+    session.clear();                                       // Log out clicked before the refresh answered
+    refresh.flush(tokens('new-access', 'new-refresh'));
+
+    expect(session.loggedIn()).toBe(false);
+    expect(failed).toBe(true);
+    backend.verify();                                      // and the request isn't replayed
+  });
+
+  it("does not swap in the old user's tokens when someone else logged in meanwhile", () => {
+    http.get('/api/v1/companies').subscribe({ error: () => undefined });
+    backend.expectOne('/api/v1/companies').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const refresh = backend.expectOne('/api/v1/auth/refresh');
+
+    session.store(tokens('other-access', 'other-refresh'));
+    refresh.flush(tokens('new-access', 'new-refresh'));
+
+    expect(session.refreshToken()).toBe('other-refresh');
+  });
+
+  it("does not end a newer session when an old refresh fails", () => {
+    http.get('/api/v1/companies').subscribe({ error: () => undefined });
+    backend.expectOne('/api/v1/companies').flush(null, { status: 401, statusText: 'Unauthorized' });
+    const refresh = backend.expectOne('/api/v1/auth/refresh');
+
+    session.store(tokens('other-access', 'other-refresh'));
+    refresh.flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(session.loggedIn()).toBe(true);
+  });
+
   it('leaves other errors and the session alone', () => {
     let status = 0;
     http.get('/api/v1/companies').subscribe({ error: (e) => (status = e.status) });

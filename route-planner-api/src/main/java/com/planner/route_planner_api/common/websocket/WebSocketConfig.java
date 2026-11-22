@@ -21,8 +21,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws").setAllowedOrigins(props.baseUrl());
-        registry.addEndpoint("/ws").setAllowedOriginPatterns(props.allowedOrigins().toArray(String[]::new));
+        // One endpoint, both lists: an exact origin (the deployed site) or one matching a pattern (dev, LAN phones)
+        registry.addEndpoint("/ws")
+            .setAllowedOrigins(props.baseUrl())
+            .setAllowedOriginPatterns(props.allowedOrigins().toArray(String[]::new));
     }
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {

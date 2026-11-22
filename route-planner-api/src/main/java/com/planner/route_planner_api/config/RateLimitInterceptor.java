@@ -1,7 +1,5 @@
 package com.planner.route_planner_api.config;
 
-import java.time.Duration;
-
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -24,15 +22,29 @@ public class RateLimitInterceptor implements HandlerInterceptor{
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
     String path = request.getRequestURI();
     String key;
+    long window;
     int limitPerMinnute;
     if (path.startsWith("/api/v1/track/")) {
       key = "rl:track:" + request.getRemoteAddr();
       limitPerMinnute = 10;
-    } else {
+      window = 60;
+    } 
+    else if (path.startsWith("/api/v1/auth/login")) {
+      key = "rl:auth:" + request.getRemoteAddr();
+      limitPerMinnute = 10;
+      window = 60;
+    }
+    else if (path.startsWith("/api/v1/feedback")) {
+      key = "rl:feedback:" + request.getRemoteAddr();
+      limitPerMinnute = 5;
+      window = 600;
+    }
+    else {
       key = "rl:geo:" + currentUserId();
       limitPerMinnute = 20;
+      window = 60;
     }
-    long wait = limiter.rateAllow(key, 60, limitPerMinnute);
+    long wait = limiter.rateAllow(key, window, limitPerMinnute);
     if (wait > 0) throw new TooManyRequestsException(wait);
     return true;
   }

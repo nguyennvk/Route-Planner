@@ -11,7 +11,6 @@ import com.planner.route_planner_api.feature.addresses.dto.CreateAddressResponse
 import com.planner.route_planner_api.feature.companies.company.dto.CompanyRequest;
 import com.planner.route_planner_api.feature.companies.company.dto.UpdateCompanyRequest;
 import com.planner.route_planner_api.feature.companies.member.dto.MemberResponse;
-import com.planner.route_planner_api.feature.companies.member.dto.MemberRequest;
 import com.planner.route_planner_api.feature.companies.member.dto.UpdateMemberRequest;
 import com.planner.route_planner_api.feature.depots.dto.DepotRequest;
 import com.planner.route_planner_api.feature.depots.dto.DepotResponse;

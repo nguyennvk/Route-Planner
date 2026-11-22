@@ -14,7 +14,6 @@ import com.planner.route_planner_api.feature.companies.CompanyMemberId;
 import com.planner.route_planner_api.feature.companies.CompanyMemberRepository;
 import com.planner.route_planner_api.feature.companies.CompanyRepository;
 import com.planner.route_planner_api.feature.companies.MemberRole;
-import com.planner.route_planner_api.feature.route.Route;
 import com.planner.route_planner_api.feature.route.RouteRepository;
 
 @Component

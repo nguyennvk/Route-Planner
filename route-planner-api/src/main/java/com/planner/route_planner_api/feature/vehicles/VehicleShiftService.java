@@ -16,7 +16,6 @@ import com.planner.route_planner_api.common.web.PageResponse;
 import com.planner.route_planner_api.feature.auth.User;
 import com.planner.route_planner_api.feature.companies.CompanyAccess;
 import com.planner.route_planner_api.feature.companies.CompanyMember;
-import com.planner.route_planner_api.feature.route.Route;
 import com.planner.route_planner_api.feature.route.RouteRepository;
 import com.planner.route_planner_api.feature.vehicles.vehicle_shift.dto.UpdateVehicleShiftRequest;
 import com.planner.route_planner_api.feature.vehicles.vehicle_shift.dto.VehicleShiftRequest;

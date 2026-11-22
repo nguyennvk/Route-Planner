@@ -3,7 +3,6 @@ package com.planner.route_planner_api.feature.companies;
 import com.planner.route_planner_api.feature.depots.Depot;
 import com.planner.route_planner_api.feature.depots.DepotRepository;
 import java.util.List;
-import java.util.Locale;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,13 +23,11 @@ import com.planner.route_planner_api.feature.auth.UserRepository;
 import com.planner.route_planner_api.feature.companies.company.dto.CompanyResponse;
 import com.planner.route_planner_api.feature.companies.company.dto.CompanyRequest;
 import com.planner.route_planner_api.feature.companies.company.dto.UpdateCompanyRequest;
-import com.planner.route_planner_api.feature.companies.member.dto.MemberRequest;
 import com.planner.route_planner_api.feature.companies.member.dto.MemberResponse;
 import com.planner.route_planner_api.feature.companies.member.dto.UpdateMemberRequest;
 import com.planner.route_planner_api.feature.depots.dto.DepotRequest;
 import com.planner.route_planner_api.feature.depots.dto.DepotResponse;
 import com.planner.route_planner_api.common.error.BadRequestException;
-import com.planner.route_planner_api.common.error.ConflictException;
 
 // Access rules, same for every method below:
 //   not an active member -> 404 (outsiders can't tell which company ids exist)

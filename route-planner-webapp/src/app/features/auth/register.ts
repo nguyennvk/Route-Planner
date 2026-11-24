@@ -1,8 +1,9 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, linkedSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Api } from '../../core/api';
+import { safeReturnUrl } from '../../core/auth.guard';
 import { Session } from '../../core/session';
 import { SignupRole, rememberSignupRole } from '../../core/signup-role';
 import { Brand } from '../../shared/brand';
@@ -55,7 +56,7 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
         </app-field>
         <button class="btn btn-primary" [disabled]="runner.busy()">{{ runner.busy() ? 'Creating account…' : 'Create account' }}</button>
       </form>
-      <p class="switch">Already registered? <a routerLink="/login">Log in</a></p>
+      <p class="switch">Already registered? <a routerLink="/login" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}">Log in</a></p>
     </div>
     <div class="art"><app-auth-art /><p>Every stop in the right order.</p></div>
   `,
@@ -74,20 +75,23 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
     @media (max-width: 400px) { .role-options { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
-export class Register {
+export class Register implements OnInit {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
 
   // Filled from ?role=driver by withComponentInputBinding(), so a sign-up link can preselect it
   readonly role = input<string>();
+  // From the invitation page: where to go after signing up, and the address the invitation was sent to
+  readonly returnUrl = input<string>();
+  readonly email = input<string>();
   protected readonly selectedRole = linkedSignal<SignupRole>(() => (this.role() === 'driver' ? 'driver' : 'owner'));
 
   protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly lead = computed(() => this.selectedRole() === 'driver'
-    ? "Your company's owner adds you to their team using your email."
+    ? "Your company's owner invites you by email. Open the link in that email to join their team."
     : "Next you'll set up your company, then your fleet.");
-  protected readonly emailHint = computed(() => this.selectedRole() === 'driver' ? "You'll give this to your company's owner" : '');
+  protected readonly emailHint = computed(() => this.selectedRole() === 'driver' ? "Give this to your company's owner so they can invite you" : '');
 
   protected readonly runner = new FormRunner();
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -96,6 +100,11 @@ export class Register {
     phone: ['', Validators.required],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
   });
+
+  ngOnInit(): void {
+    const email = this.email();
+    if (email) this.form.controls.email.setValue(email);   // still editable: any account can accept with the link
+  }
 
   protected submit(): void {
     if (this.form.invalid) {
@@ -111,7 +120,7 @@ export class Register {
     this.runner.run(registerThenLogin, ({ account, tokens }) => {
       this.session.store(tokens);
       rememberSignupRole(account.id, this.selectedRole());
-      void this.router.navigate(['/app']);
+      void this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
     }, this.form);
   }
 }

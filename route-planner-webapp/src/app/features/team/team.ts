@@ -19,7 +19,7 @@ import { Modal } from '../../shared/modal';
   template: `
     <div class="page">
       <div class="page-head">
-        <div><h1>Team</h1><p>Invite people by email. They join once they accept, and drivers can then be assigned to shifts.</p></div>
+        <div><h1>Team</h1><p>Invite people by email. They join by opening the link in that email, and drivers can then be assigned to shifts.</p></div>
         <button type="button" class="btn btn-primary" (click)="openAdd()"><app-icon name="plus" /> Invite member</button>
       </div>
       @if (actionError()) { <div class="banner banner-error" role="alert" style="margin-bottom:12px">{{ actionError() }}</div> }
@@ -39,9 +39,7 @@ import { Modal } from '../../shared/modal';
                   @else { <span class="badge">Pending</span><span class="cell-sub">Until {{ when(invitation.expiresAt) }}</span> }
                 </td>
                 <td class="row-actions">
-                  @if (invitation.expired) {
-                    <button type="button" class="btn btn-small" (click)="resend(invitation)">Invite again</button>
-                  }
+                  <button type="button" class="btn btn-small" (click)="resend(invitation)">Resend</button>
                   <button type="button" class="btn btn-small btn-danger" (click)="revoking.set(invitation)">Revoke</button>
                 </td>
               </tr>
@@ -98,7 +96,7 @@ import { Modal } from '../../shared/modal';
             </select>
           </app-field>
         </div>
-        <p class="small muted signup-link">They'll see the invitation after logging in with this email. No account yet? Send drivers this sign-up link: <span class="mono">{{ driverSignupUrl }}</span></p>
+        <p class="small muted signup-link">We'll email them a link to join. It works for 7 days, with an existing account or a new one.</p>
         <div class="form-actions">
           <button type="button" class="btn" (click)="adding.set(false)">Cancel</button>
           <button class="btn btn-primary" [disabled]="runner.busy()">{{ runner.busy() ? 'Inviting…' : 'Send invitation' }}</button>
@@ -115,7 +113,7 @@ import { Modal } from '../../shared/modal';
   styles: `
     .role { width: auto; min-width: 120px; min-height: 32px; padding-block: 3px 1px; text-transform: capitalize; }
     .cap { text-transform: capitalize; }
-    .signup-link { margin-top: 12px; overflow-wrap: anywhere; }
+    .signup-link { margin-top: 12px; }
     .section-title { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
     .invites { margin-bottom: 8px; }
   `,
@@ -125,7 +123,6 @@ export class Team {
   private readonly ctx = inject(CompanyContext);
 
   protected readonly roles = MEMBER_ROLES;
-  protected readonly driverSignupUrl = new URL('register?role=driver', document.baseURI).href;
   protected readonly members = rxResource({ params: () => this.ctx.id(), stream: ({ params: id }) => this.api.members(id) });
   protected readonly invitations = rxResource({ params: () => this.ctx.id(), stream: ({ params: id }) => this.api.invitations(id) });
   private readonly me = rxResource({ stream: () => this.api.me() });
@@ -168,17 +165,18 @@ export class Team {
     this.runner.run(this.api.invite(this.ctx.id(), this.form.getRawValue()), () => {
       this.adding.set(false);
       // The same message whether or not the email has an account: the API doesn't tell, on purpose
-      this.notice.set(`Invitation sent to ${email}. They'll see it after logging in with that email.`);
+      this.notice.set(`Invitation emailed to ${email}. They join by opening the link in it.`);
       this.invitations.reload();
     }, this.form);
   }
 
-  // Inviting the same email again renews the pending invitation: a new 7 days
+  // Inviting the same email again renews the pending invitation: a new email with a new link and 7 more days.
+  // The old link stops working
   protected resend(invitation: Invitation): void {
     this.actionError.set(null);
     this.api.invite(this.ctx.id(), { email: invitation.email, role: invitation.role }).subscribe({
       next: () => {
-        this.notice.set(`Invitation for ${invitation.email} renewed for another 7 days.`);
+        this.notice.set(`New invitation emailed to ${invitation.email}. The earlier link no longer works.`);
         this.invitations.reload();
       },
       error: (error: unknown) => this.actionError.set(errorMessage(error)),

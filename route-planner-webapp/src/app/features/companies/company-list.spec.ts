@@ -1,14 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { rememberSignupRole } from '../../core/signup-role';
 import { CompanyList } from './company-list';
 
 const ME = { id: 7, email: 'dana@example.com', fullName: 'Dana', phone: '+14165550100', createdAt: '' };
 const COMPANY = { id: 1, name: 'Maple Water Co.', timezone: 'America/Toronto', createdAt: '' };
-const INVITATION = { invitationId: 5, companyId: 1, companyName: 'Maple Water Co.', role: 'driver', expiresAt: '2026-11-28T00:00:00Z' };
 
 describe('CompanyList', () => {
   let backend: HttpTestingController;
@@ -21,13 +20,12 @@ describe('CompanyList', () => {
     backend = TestBed.inject(HttpTestingController);
   });
 
-  async function render(companies: unknown[], invitations: unknown[] = []) {
+  async function render(companies: unknown[]) {
     const fixture = TestBed.createComponent(CompanyList);
     // tick() rather than whenStable(): stability waits for these requests, which only finish once flushed below
     TestBed.tick();
     backend.expectOne('/api/v1/companies').flush(companies);
     backend.expectOne('/api/v1/auth/me').flush(ME);
-    backend.expectOne('/api/v1/invitations').flush(invitations);
     await fixture.whenStable();
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
@@ -58,6 +56,13 @@ describe('CompanyList', () => {
     expect(element.querySelector('form')).not.toBeNull();
   });
 
+  it('never asks the API for invitations by email: joining takes the email link', async () => {
+    rememberSignupRole(ME.id, 'driver');
+    await render([]);
+    backend.expectNone('/api/v1/invitations');
+    backend.verify();
+  });
+
   it('shows a driver their company once they have been added', async () => {
     rememberSignupRole(ME.id, 'driver');
     const { fixture, element } = await render([]);
@@ -65,39 +70,9 @@ describe('CompanyList', () => {
     [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Check again'))!.click();
     TestBed.tick();
     backend.expectOne('/api/v1/companies').flush([COMPANY]);
-    backend.expectOne('/api/v1/invitations').flush([]);
     await fixture.whenStable();
 
     expect(element.querySelector('h1')?.textContent).toContain('Your companies');
     expect(element.textContent).toContain(COMPANY.name);
-  });
-
-  it('shows an invitation with Accept, which joins only when the person answers', async () => {
-    rememberSignupRole(ME.id, 'driver');
-    const { fixture, element } = await render([], [INVITATION]);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    expect(element.querySelector('#invites-title')).not.toBeNull();
-    expect(element.textContent).toContain('Maple Water Co.');
-
-    [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Accept')!.click();
-    const request = backend.expectOne('/api/v1/invitations/5/accept');
-    expect(request.request.method).toBe('POST');
-    request.flush(null);
-    await fixture.whenStable();
-
-    expect(navigate).toHaveBeenCalledWith(['/app', 1, 'dashboard']);
-  });
-
-  it('hides a declined invitation', async () => {
-    const { fixture, element } = await render([COMPANY], [INVITATION]);
-
-    [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Decline')!.click();
-    backend.expectOne('/api/v1/invitations/5/decline').flush(null);
-    TestBed.tick();
-    backend.expectOne('/api/v1/invitations').flush([]);
-    await fixture.whenStable();
-
-    expect(element.querySelector('#invites-title')).toBeNull();
   });
 });

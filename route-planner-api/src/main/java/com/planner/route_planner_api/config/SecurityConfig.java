@@ -58,6 +58,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/shared/**").permitAll()   // share links: the token is the permission
                 .requestMatchers(HttpMethod.GET, "/api/v1/track/*").permitAll()     // customer's tracking link: same idea, read-only
                 .requestMatchers(HttpMethod.POST, "/api/v1/feedback").permitAll()   // the landing page's feedback form; FeedbackService limits it
+                // The email link: the token is the permission. Accepting still needs a login (it joins that account)
+                .requestMatchers(HttpMethod.POST, "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()
                 // Only the driver's actions on their route; any other POST under /shared still needs a login
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/shared/routes/*/accept",

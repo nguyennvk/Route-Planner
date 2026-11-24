@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
+import { safeReturnUrl } from '../../core/auth.guard';
 import { Session } from '../../core/session';
 import { Brand } from '../../shared/brand';
 import { Field } from '../../shared/field';
@@ -26,7 +27,7 @@ import { AuthArt } from './auth-art';
         </app-field>
         <button class="btn btn-primary" [disabled]="runner.busy()">{{ runner.busy() ? 'Logging in…' : 'Log in' }}</button>
       </form>
-      <p class="switch">New here? <a routerLink="/register">Create an account</a></p>
+      <p class="switch">New here? <a routerLink="/register" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}">Create an account</a></p>
     </div>
     <div class="art"><app-auth-art /><p>Every order on a route.</p></div>
   `,
@@ -36,6 +37,9 @@ export class Login {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
+
+  // ?returnUrl=… from requireLogin or the invitation page, bound by withComponentInputBinding()
+  readonly returnUrl = input<string>();
 
   protected readonly runner = new FormRunner();
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -50,7 +54,7 @@ export class Login {
     }
     this.runner.run(this.api.login(this.form.getRawValue()), (tokens) => {
       this.session.store(tokens);
-      void this.router.navigate(['/app']);
+      void this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
     }, this.form);
   }
 }

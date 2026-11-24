@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationRequest;
 import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationResponse;
-import com.planner.route_planner_api.feature.companies.invitation.dto.MyInvitationResponse;
+import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationPreviewResponse;
+import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationTokenRequest;
 
 import jakarta.validation.Valid;
 
@@ -63,25 +64,26 @@ public class InvitationController {
         invitationService.revoke(userId, companyId, invitationId);
     }
 
-    // ---------- Invitee: invitations for the logged-in user ----------
+    // ---------- Whoever holds the email link (the token is the permission) ----------
 
-    @GetMapping("/invitations")
-    public List<MyInvitationResponse> myInvitations(@AuthenticationPrincipal Jwt jwt) {
-        Long userId = Long.valueOf(jwt.getSubject());
-        return invitationService.myInvitations(userId);
+    // No login needed, so the page can say who invited you before you log in or sign up
+    @PostMapping("/invitations/preview")
+    public InvitationPreviewResponse preview(@Valid @RequestBody InvitationTokenRequest request) {
+        return invitationService.preview(request.token());
     }
 
-    @PostMapping("/invitations/{invitationId}/accept")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void accept(@AuthenticationPrincipal Jwt jwt, @PathVariable Long invitationId) {
+    @PostMapping("/invitations/accept")
+    public InvitationPreviewResponse accept(
+        @AuthenticationPrincipal Jwt jwt,
+        @Valid @RequestBody InvitationTokenRequest request
+    ) {
         Long userId = Long.valueOf(jwt.getSubject());
-        invitationService.accept(userId, invitationId);
+        return invitationService.accept(userId, request.token());
     }
 
-    @PostMapping("/invitations/{invitationId}/decline")
+    @PostMapping("/invitations/decline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void decline(@AuthenticationPrincipal Jwt jwt, @PathVariable Long invitationId) {
-        Long userId = Long.valueOf(jwt.getSubject());
-        invitationService.decline(userId, invitationId);
+    public void decline(@Valid @RequestBody InvitationTokenRequest request) {
+        invitationService.decline(request.token());
     }
 }

@@ -14,7 +14,16 @@ public record FeedbackMailProperties(
     String password     // for Gmail, an app password, not the account password
 ) {
     public boolean configured() {
-        return notBlank(to) && notBlank(host) && notBlank(username) && notBlank(password);
+        return notBlank(to) && canSend();
+    }
+
+    // Enough to send any email. Invitations use the same account; they go to the invitee, so "to" isn't needed
+    public boolean canSend() {
+        return notBlank(host) && notBlank(username) && notBlank(password);
+    }
+
+    public String sender() {
+        return notBlank(from) ? from : username;
     }
 
     private static boolean notBlank(String value) {

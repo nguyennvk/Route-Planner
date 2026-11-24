@@ -4,7 +4,6 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { MyInvitation } from '../../core/models';
 import { signupRole } from '../../core/signup-role';
 import { timezoneOptions } from '../../core/timezones';
 import { Brand } from '../../shared/brand';
@@ -23,33 +22,16 @@ import { LoadState } from '../../shared/load-state';
     </header>
     <main class="wrap">
       @if (companies.hasValue() && me.hasValue()) {
-        @if (pending().length > 0) {
-          <section class="invites" aria-labelledby="invites-title">
-            <h2 id="invites-title">Invitations</h2>
-            @if (answerRunner.error()) { <div class="banner banner-error" role="alert" style="margin-bottom:10px">{{ answerRunner.error() }}</div> }
-            <ul class="list">
-              @for (invitation of pending(); track invitation.invitationId) {
-                <li class="card invite">
-                  <span><strong>{{ invitation.companyName }}</strong><span class="small muted">Join as <span class="cap">{{ invitation.role }}</span></span></span>
-                  <span class="invite-actions">
-                    <button type="button" class="btn btn-small" [disabled]="answerRunner.busy()" (click)="decline(invitation)">Decline</button>
-                    <button type="button" class="btn btn-small btn-primary" [disabled]="answerRunner.busy()" (click)="accept(invitation)">Accept</button>
-                  </span>
-                </li>
-              }
-            </ul>
-          </section>
-        }
         @if (showWaiting()) {
           <h1>You're signed up</h1>
-          <p class="muted lead">To join a team, ask your company's owner to invite you in Route Scheduler. Invitations show up here. They'll need this email:</p>
+          <p class="muted lead">To join a team, ask your company's owner to invite you in Route Scheduler. You'll get an email with a link to join. Give them this address:</p>
           <div class="card card-pad email">
             <span class="mono">{{ me.value().email }}</span>
             <button type="button" class="btn btn-small" (click)="copyEmail(me.value().email)">{{ copied() ? 'Copied' : 'Copy' }}</button>
           </div>
           <div class="waiting-actions">
             <button type="button" class="btn btn-primary" [disabled]="companies.isLoading()" (click)="checkAgain()">{{ companies.isLoading() ? 'Checking…' : 'Check again' }}</button>
-            @if (checked() && !companies.isLoading() && !invitations.isLoading() && pending().length === 0) { <span class="small muted" role="status">No invitations yet.</span> }
+            @if (checked() && !companies.isLoading()) { <span class="small muted" role="status">Not in a company yet. Open the link in the invitation email to join.</span> }
           </div>
           <p class="switch-path muted">Running your own deliveries? <button type="button" class="link-btn" (click)="noCompanyView.set('create')">Set up a company</button></p>
         } @else if (hasCompanies() && !creating()) {
@@ -109,11 +91,6 @@ import { LoadState } from '../../shared/load-state';
     .email { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
     .waiting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
     .switch-path { margin-top: 20px; }
-    .invites { margin-bottom: 28px; }
-    .invites h2 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
-    .invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 12px; }
-    .invite strong, .invite .small { display: block; }
-    .invite-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .cap { text-transform: capitalize; }
     .link-btn { padding: 0; border: 0; background: none; color: var(--brand); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   `,
@@ -128,10 +105,6 @@ export class CompanyList {
   protected readonly creating = signal(false);
   protected readonly companies = rxResource({ stream: () => this.api.companies() });
   protected readonly me = rxResource({ stream: () => this.api.me() });
-  // Invitations wait here for the person they were sent to; nobody is added to a company without accepting
-  protected readonly invitations = rxResource({ stream: () => this.api.myInvitations() });
-  protected readonly pending = computed(() => this.invitations.hasValue() ? this.invitations.value() : []);
-  protected readonly answerRunner = new FormRunner();
   protected readonly hasCompanies = computed(() => this.companies.hasValue() && this.companies.value().length > 0);
 
   // With no company yet, drivers wait to be added and everyone else sets one up. Either can switch.
@@ -159,18 +132,6 @@ export class CompanyList {
   protected checkAgain(): void {
     this.checked.set(true);
     this.companies.reload();
-    this.invitations.reload();
-  }
-
-  // Straight into the company just joined
-  protected accept(invitation: MyInvitation): void {
-    this.answerRunner.run(this.api.acceptInvitation(invitation.invitationId), () => {
-      void this.router.navigate(['/app', invitation.companyId, 'dashboard']);
-    });
-  }
-
-  protected decline(invitation: MyInvitation): void {
-    this.answerRunner.run(this.api.declineInvitation(invitation.invitationId), () => this.invitations.reload());
   }
 
   protected copyEmail(email: string): void {

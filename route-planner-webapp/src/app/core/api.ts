@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import {
   Address, AddressSuggestion, Company, Customer, CustomerRequest, Depot, Item, ItemRequest, LoginResponse,
-  FeedbackRequest, Invitation, Me, Member, MemberRole, MyInvitation, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
+  FeedbackRequest, Invitation, Me, InvitationPreview, Member, MemberRole, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
   RegisterRequest, Shift, ShiftRequest, Tracking, Vehicle, VehiclePosition, VehicleRequest, VehicleType,
 } from './models';
 
@@ -53,9 +53,10 @@ export class Api {
   invite(companyId: number, body: { email: string; role: MemberRole }) { return this.http.post<Invitation>(`${API}/companies/${companyId}/invitations`, body); }
   invitations(companyId: number) { return this.http.get<Invitation[]>(`${API}/companies/${companyId}/invitations`); }
   revokeInvitation(companyId: number, invitationId: number) { return this.http.delete<void>(`${API}/companies/${companyId}/invitations/${invitationId}`); }
-  myInvitations() { return this.http.get<MyInvitation[]>(`${API}/invitations`); }
-  acceptInvitation(invitationId: number) { return this.http.post<void>(`${API}/invitations/${invitationId}/accept`, null); }
-  declineInvitation(invitationId: number) { return this.http.post<void>(`${API}/invitations/${invitationId}/decline`, null); }
+  // The email link's token goes in the body, not the URL, so it stays out of server logs
+  previewInvitation(token: string) { return this.http.post<InvitationPreview>(`${API}/invitations/preview`, { token }); }
+  acceptInvitation(token: string) { return this.http.post<InvitationPreview>(`${API}/invitations/accept`, { token }); }
+  declineInvitation(token: string) { return this.http.post<void>(`${API}/invitations/decline`, { token }); }
 
   // addresses
   suggestAddresses(rawAddress: string) { return this.http.get<AddressSuggestion[]>(`${API}/addresses/suggestion`, { params: params({ rawAddress }) }); }

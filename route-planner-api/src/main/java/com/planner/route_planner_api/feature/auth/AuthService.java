@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.planner.route_planner_api.common.error.BadCredentialException;
 import com.planner.route_planner_api.common.error.ConflictException;
 import com.planner.route_planner_api.common.error.ResourceNotFoundException;
+import com.planner.route_planner_api.common.error.TooManyRequestsException;
 import com.planner.route_planner_api.feature.auth.login.dto.LoginResponse;
 import com.planner.route_planner_api.feature.auth.me.dto.MeResponse;
 import com.planner.route_planner_api.feature.auth.login.dto.LoginRequest;
@@ -17,8 +18,8 @@ import com.planner.route_planner_api.feature.auth.register.dto.RegisterRequest;
 import com.planner.route_planner_api.feature.auth.register.dto.RegisterResponse;
 import com.planner.route_planner_api.feature.auth.token.JwtService;
 import com.planner.route_planner_api.feature.auth.token.RefreshTokenService;
-
-import jakarta.transaction.Transactional;
+import com.planner.route_planner_api.rate_limit.RateLimiter;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -28,18 +29,24 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final RateLimiter rateLimiter;
+    private final String dummyHash; 
 
     public AuthService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder, 
         JwtService jwtService, 
-        RefreshTokenService refreshTokenService, JwtProperties jwtProperties
+        RefreshTokenService refreshTokenService, JwtProperties jwtProperties,
+        RateLimiter rateLimiter
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
+        this.rateLimiter = rateLimiter;
+        this.dummyHash = passwordEncoder.encode("not-a-real-password");
+
     }
 
     @Transactional
@@ -56,7 +63,6 @@ public class AuthService {
         String passwordHash = passwordEncoder.encode(request.password());
 
         User user = new User(email, passwordHash, request.fullname().trim(), request.phone());
-        System.out.println(user);
 
         return RegisterResponse.from(userRepository.save(user));
     }
@@ -64,11 +70,14 @@ public class AuthService {
     @Transactional 
     public LoginResponse login(LoginRequest request){
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        if (!userRepository.existsByEmail(email)){
-            throw new BadCredentialException("Invalid credential");
-        }
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new BadCredentialException("Invalid credential"));
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())){
+        long wait = rateLimiter.rateAllow("rl:login:" + email, 60, 5);
+        if (wait > 0) throw new TooManyRequestsException(wait);
+
+        
+        User user = userRepository.findByEmail(email).orElse(null);
+        String hash = user != null ? user.getPasswordHash() : dummyHash;
+        
+        if (!passwordEncoder.matches(request.password(), hash)){
             throw new BadCredentialException("Invalid credential");
         }
 

@@ -1,16 +1,18 @@
 package com.planner.route_planner_api.feature.companies.invitation;
 
 import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.route_planner_api.common.error.ConflictException;
 import com.planner.route_planner_api.common.error.ResourceNotFoundException;
+import com.planner.route_planner_api.common.error.TooManyRequestsException;
+import com.planner.route_planner_api.common.websocket.FrontendProperties;
 import com.planner.route_planner_api.feature.auth.User;
 import com.planner.route_planner_api.feature.auth.UserRepository;
 import com.planner.route_planner_api.feature.auth.token.RefreshTokenService;
@@ -22,31 +24,44 @@ import com.planner.route_planner_api.feature.companies.CompanyMember;
 import com.planner.route_planner_api.feature.companies.CompanyMemberId;
 import com.planner.route_planner_api.feature.companies.CompanyMemberRepository;
 import com.planner.route_planner_api.feature.companies.InvitationStatus;
+import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationPreviewResponse;
 import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationRequest;
 import com.planner.route_planner_api.feature.companies.invitation.dto.InvitationResponse;
-import com.planner.route_planner_api.feature.companies.invitation.dto.MyInvitationResponse;
+import com.planner.route_planner_api.rate_limit.RateLimiter;
 
-// Joining a company takes two steps: an owner invites an email, and the person with that email accepts.
-// Inviting never looks up whether the email has an account, so the owner gets the same answer either way
+// Joining a company takes two steps: an owner invites an email, and whoever opens the link in that email accepts.
+// The link's token is the proof of owning the inbox; the account's email isn't, because registering never
+// checks it. Inviting never looks up whether the email has an account, so the owner gets the same answer either way
 @Service
 public class InvitationService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    // Each invitation is an email sent from our account, so an owner can't use it to spam: 20 an hour
+    private static final int INVITES_PER_HOUR = 20;
 
     private final CompanyInvitationRepository invitationRepository;
     private final CompanyMemberRepository companyMemberRepository;
     private final UserRepository userRepository;
     private final CompanyAccess companyAccess;
+    private final RateLimiter rateLimiter;
+    private final ApplicationEventPublisher events;
+    private final FrontendProperties frontend;
 
     public InvitationService(
             CompanyInvitationRepository invitationRepository,
             CompanyMemberRepository companyMemberRepository,
             UserRepository userRepository,
-            CompanyAccess companyAccess) {
+            CompanyAccess companyAccess,
+            RateLimiter rateLimiter,
+            ApplicationEventPublisher events,
+            FrontendProperties frontend) {
         this.invitationRepository = invitationRepository;
         this.companyMemberRepository = companyMemberRepository;
         this.userRepository = userRepository;
         this.companyAccess = companyAccess;
+        this.rateLimiter = rateLimiter;
+        this.events = events;
+        this.frontend = frontend;
     }
 
     // ---------- Owner side ----------
@@ -58,13 +73,17 @@ public class InvitationService {
         Company company = owner.getCompany();
         String email = normalize(request.email());
 
+        long wait = rateLimiter.rateAllow("rl:invite:" + userId, 3600, INVITES_PER_HOUR);
+        if (wait > 0) throw new TooManyRequestsException(wait);
+
         if (companyMemberRepository.existsByCompany_IdAndUser_EmailAndActiveTrue(companyId, email)) {
             throw new ConflictException("This person is already a member of the company");
         }
 
         // Invited before and not answered yet (expired counts): renew that one. A second pending row would break
         // the one-pending-per-email index
-        String tokenHash = RefreshTokenService.hash(newToken());   // the raw token will go in the email, later
+        String token = newToken();                                 // raw: only in the email
+        String tokenHash = RefreshTokenService.hash(token);       // stored
         CompanyInvitation invitation = invitationRepository
             .findByCompanyAndEmailAndStatus(company, email, InvitationStatus.pending)
             .map(existing -> {
@@ -76,6 +95,11 @@ public class InvitationService {
 
         // flush: a race with another invite for the same email fails here (unique index -> 409), inside this request
         invitationRepository.flush();
+
+        // Sent by InvitationMailer after this transaction commits
+        events.publishEvent(new InvitationEmail(
+            email, company.getName(), owner.getUser().getFullName(), invitation.getRole(),
+            inviteLink(token), invitation.getExpiresAt()));
         return InvitationResponse.from(invitation);
     }
 
@@ -99,23 +123,24 @@ public class InvitationService {
         invitation.revoke();
     }
 
-    // ---------- Invitee side ----------
+    // ---------- Whoever holds the link ----------
 
-    // Open invitations for the logged-in user's email. Expired ones are left out: they can't be accepted
+    // The invitation page, before logging in: which company, as what. Wrong, replaced or used links get the
+    // same answers as accepting would (404, or 409 when answered or expired)
     @Transactional(readOnly = true)
-    public List<MyInvitationResponse> myInvitations(Long userId) {
-        User user = requireUser(userId);
-        return invitationRepository
-            .findByEmailAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
-                normalize(user.getEmail()), InvitationStatus.pending, Instant.now())
-            .stream().map(MyInvitationResponse::from).toList();
+    public InvitationPreviewResponse preview(String token) {
+        CompanyInvitation invitation = requireByToken(token);
+        invitation.requireAnswerable();
+        return InvitationPreviewResponse.from(invitation);
     }
 
+    // Joins whichever account is logged in: the token proves they got the email, whatever address they signed
+    // up with. Returns the company so the page can open it
     @Transactional
-    public void accept(Long userId, Long invitationId) {
+    public InvitationPreviewResponse accept(Long userId, String token) {
         User user = requireUser(userId);
-        CompanyInvitation invitation = requireInvitation(invitationId);
-        invitation.accept(user.getEmail());     // checks it's theirs, pending and not expired
+        CompanyInvitation invitation = requireByToken(token);
+        invitation.accept();                // pending and not expired
 
         Company company = invitation.getCompany();
         // Someone removed earlier keeps a deactivated row (same primary key), so bring it back instead of inserting
@@ -129,12 +154,12 @@ public class InvitationService {
                     member.activate();
                 },
                 () -> companyMemberRepository.save(new CompanyMember(company, user, invitation.getRole())));
+        return InvitationPreviewResponse.from(invitation);
     }
 
     @Transactional
-    public void decline(Long userId, Long invitationId) {
-        User user = requireUser(userId);
-        requireInvitation(invitationId).decline(user.getEmail());
+    public void decline(String token) {
+        requireByToken(token).decline();
     }
 
     // ---------- Helpers ----------
@@ -144,12 +169,18 @@ public class InvitationService {
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
     }
 
-    private CompanyInvitation requireInvitation(Long invitationId) {
-        return invitationRepository.findById(invitationId)
+    // Never the id in the error: a guessed token learns nothing
+    private CompanyInvitation requireByToken(String token) {
+        return invitationRepository.findByTokenHash(RefreshTokenService.hash(token.strip()))
             .orElseThrow(() -> new ResourceNotFoundException("Invitation", null));
     }
 
-    // Same rule as registration and addMember, so "Bob@X.com " and "bob@x.com" are one invitation
+    private String inviteLink(String token) {
+        String base = frontend.baseUrl().replaceAll("/+$", "");
+        return base + "/invite/" + token;
+    }
+
+    // Same rule as registration, so "Bob@X.com " and "bob@x.com" are one invitation
     private static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }

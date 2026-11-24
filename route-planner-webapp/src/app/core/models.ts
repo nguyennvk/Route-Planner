@@ -71,11 +71,12 @@ export interface Invitation {
   createdAt: string;
 }
 
-// An invitation waiting for the logged-in user
-export interface MyInvitation {
-  invitationId: number;
+// InvitationPreviewResponse.java: what the /invite/:token page shows to whoever holds the email link
+export interface InvitationPreview {
   companyId: number;
   companyName: string;
+  invitedByName: string;
+  email: string;          // where it was sent; suggested at sign-up
   role: MemberRole;
   expiresAt: string;
 }

@@ -7,7 +7,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.planner.route_planner_api.common.error.ConflictException;
-import com.planner.route_planner_api.common.error.ResourceNotFoundException;
 import com.planner.route_planner_api.common.persistence.BaseEntity;
 import com.planner.route_planner_api.feature.auth.User;
 
@@ -22,7 +21,8 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 
 // An owner's offer for an email to join the company with a role. By email, not user id, so it works the same
-// whether or not that email has an account: the owner can't learn who is registered.
+// whether or not that email has an account: the owner can't learn who is registered. It's accepted with the
+// token from the email link, never by the account's email, since registering doesn't prove you own an address.
 // Expired is not a status: it's a pending invitation whose expiresAt has passed (derived, so no job has to flip it)
 @Entity
 @Table(name = "company_invitations")
@@ -82,18 +82,14 @@ public class CompanyInvitation extends BaseEntity {
         return status == InvitationStatus.pending && !isExpired();
     }
 
-    // Only the person the email was sent to. Same 404 as a wrong id, so nobody can probe other people's invitations
-    public boolean isFor(String userEmail) {
-        return userEmail != null && email.equalsIgnoreCase(userEmail.strip());
+    // Whoever opens the email link has the token, which proves they can read that inbox. So no email comparison:
+    // the account's email was never verified and can't be trusted to prove anything
+    public void accept() {
+        answer(InvitationStatus.accepted);
     }
 
-    // The service then adds the CompanyMember with this.role, in the same transaction
-    public void accept(String userEmail) {
-        answer(userEmail, InvitationStatus.accepted);
-    }
-
-    public void decline(String userEmail) {
-        answer(userEmail, InvitationStatus.declined);
+    public void decline() {
+        answer(InvitationStatus.declined);
     }
 
     // The owner takes it back before it's answered
@@ -113,14 +109,16 @@ public class CompanyInvitation extends BaseEntity {
         this.expiresAt = Instant.now().plus(VALID_FOR);
     }
 
-    private void answer(String userEmail, InvitationStatus answer) {
-        if (!isFor(userEmail)) {
-            throw new ResourceNotFoundException("Invitation", null);
-        }
+    // The link still works: pending and not expired. Also checked before showing the invitation page
+    public void requireAnswerable() {
         requirePending();
         if (isExpired()) {
             throw new ConflictException("This invitation has expired. Ask the owner to invite you again");
         }
+    }
+
+    private void answer(InvitationStatus answer) {
+        requireAnswerable();
         this.status = answer;
         this.answeredAt = Instant.now();
     }

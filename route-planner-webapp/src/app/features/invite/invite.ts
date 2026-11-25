@@ -32,7 +32,7 @@ import { FormRunner } from '../../shared/form-runner';
             <button type="button" class="btn" [disabled]="runner.busy()" (click)="decline()">Decline</button>
             <button type="button" class="btn btn-primary" [disabled]="runner.busy()" (click)="accept()">{{ runner.busy() ? 'Joining…' : 'Accept and join' }}</button>
           </div>
-          <p class="small muted note">You'll join with the account you're logged in to now.</p>
+          <p class="small muted note">You'll join with the account you're logged in to now. Make sure that you are logged in with the account with the exact email.</p>
         } @else {
           <p>Log in or create an account to accept.</p>
           <div class="actions">

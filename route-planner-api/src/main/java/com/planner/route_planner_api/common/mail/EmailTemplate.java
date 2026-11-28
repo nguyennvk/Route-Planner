@@ -10,10 +10,6 @@ import java.util.regex.Pattern;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.util.HtmlUtils;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeBodyPart;
-import jakarta.mail.internet.MimeMultipart;
-
 // An HTML email from src/main/resources/templates, with {{name}} placeholders.
 // Every String value is HTML-escaped: names, company names and feedback are typed by users, and unescaped they
 // could put their own links or markup into an email that comes from us. Only an Html value goes in as it is.
@@ -28,7 +24,8 @@ public final class EmailTemplate {
         this.source = source;
     }
 
-    // Call it from a constructor: a template missing from the build then fails at startup, not at the first send
+    // Call it from a field or constructor: a template missing from the build then fails at startup, not at the
+    // first send
     public static EmailTemplate load(String path) {
         try {
             return new EmailTemplate(path, new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8));
@@ -64,20 +61,5 @@ public final class EmailTemplate {
 
     public static String escape(String text) {
         return HtmlUtils.htmlEscape(text, "UTF-8");
-    }
-
-    // multipart/alternative: the same email twice, plain text first and HTML last. A client shows the last part
-    // it can display, so most show the HTML; text-only clients and some spam filters read the plain one
-    public static MimeMultipart textAndHtml(String text, String html) throws MessagingException {
-        MimeBodyPart textPart = new MimeBodyPart();
-        textPart.setText(text, "UTF-8");
-
-        MimeBodyPart htmlPart = new MimeBodyPart();
-        htmlPart.setContent(html, "text/html; charset=UTF-8");
-
-        MimeMultipart alternative = new MimeMultipart("alternative");
-        alternative.addBodyPart(textPart);
-        alternative.addBodyPart(htmlPart);
-        return alternative;
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 // Plain unit test, no Spring context: it only renders the HTML, nothing is sent
 class FeedbackMailerTest {
 
-    private final FeedbackMailer mailer = new FeedbackMailer(new FeedbackMailProperties(null, null, null, 587, null, null));
+    private final FeedbackMailer mailer = new FeedbackMailer(new FeedbackMailProperties(null), null);
 
     private static Feedback feedback(String name, String email, String message, BigDecimal amount) {
         Feedback feedback = new Feedback(name, email, message, PriceBand.from_10_to_20, amount);

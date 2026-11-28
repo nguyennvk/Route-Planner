@@ -9,13 +9,12 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 import com.planner.route_planner_api.feature.companies.MemberRole;
-import com.planner.route_planner_api.feature.feedback.FeedbackMailProperties;
 
 // Plain unit test, no Spring context: it only renders the HTML, nothing is sent
 class InvitationMailerTest {
 
     private final InvitationMailer mailer =
-        new InvitationMailer(new FeedbackMailProperties(null, null, null, 587, null, null));
+        new InvitationMailer(null);
 
     private static InvitationEmail email(String company, MemberRole role) {
         return new InvitationEmail("someone@example.com", company, "Khoi", role,

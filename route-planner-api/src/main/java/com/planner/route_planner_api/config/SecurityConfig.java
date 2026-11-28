@@ -52,7 +52,9 @@ public class SecurityConfig {
                     "/api/v1/auth/login",
                     "/api/v1/auth/refresh", 
                     "/api/v1/auth/logout").permitAll()
-                .requestMatchers("/error", "/actuator/health").permitAll()
+                // Health only: the other actuator endpoints aren't exposed (management.endpoints.web.exposure.include)
+                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/error").permitAll()
                 // Allow for websocket
                 .requestMatchers("/ws").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/shared/**").permitAll()   // share links: the token is the permission

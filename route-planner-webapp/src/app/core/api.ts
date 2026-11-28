@@ -6,8 +6,10 @@ import {
   FeedbackRequest, Invitation, Me, InvitationPreview, Member, MemberRole, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
   RegisterRequest, Shift, ShiftRequest, Tracking, Vehicle, VehiclePosition, VehicleRequest, VehicleType,
 } from './models';
+import { environment } from '../../environments/environment';
 
-const API = '/api/v1';
+// '' in dev (same host, through the proxy); the deployed API's address in a production build
+const API = `${environment.apiUrl}/api/v1`;
 export const MAX_PAGE_SIZE = 200;
 
 type Query = Record<string, string | number | boolean | null | undefined>;

@@ -3,6 +3,14 @@ import { RxStomp } from '@stomp/rx-stomp';
 import { Observable, defer, map } from 'rxjs';
 import { PositionMessage } from './models';
 import { Session } from './session';
+import { environment } from '../../environments/environment';
+
+// The STOMP endpoint: the API's address with http(s) swapped for ws(s).
+// No apiUrl (dev) = the page's own host, which ng serve's proxy forwards to the API
+function brokerUrl(): string {
+  const base = environment.apiUrl || `${location.protocol}//${location.host}`;
+  return `${base.replace(/^http/, 'ws')}/ws`;      // https → wss, http → ws
+}
 
 // The WebSocket counterpart of Api: one STOMP connection for the whole app, one method per topic.
 // Like HttpClient calls, nothing happens until something subscribes.
@@ -30,8 +38,7 @@ export class Live {
     if (this.active) return;
     this.active = true;
     this.stomp.configure({
-      // Same host as the page, so it goes through the proxy in dev and nginx in production
-      brokerURL: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
+      brokerURL: brokerUrl(),
       reconnectDelay: 5_000,
       // Runs before every CONNECT, reconnects included, so a refreshed access token is used
       beforeConnect: (client) => {

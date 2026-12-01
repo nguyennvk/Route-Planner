@@ -41,7 +41,7 @@ Businesses should only enter information they need for their deliveries (Terms o
 ### Driver location
 - When a driver **starts a route**, the driver page asks the phone for its location. While the route is in progress **and the page is open**, it sends the location about every 10 seconds, together with speed and the time it was recorded.
 - Sending stops when the route is finished, the driver leaves the page, or the driver turns off location permission on the phone.
-- We keep the **latest position** of each vehicle and a **history of positions** for each route.
+- We keep only the **latest position** of each vehicle: each new position replaces the previous one. We do not currently store a history of the route driven.
 
 ### Tracking links
 Each order can have a tracking link. Opening it does not require an account. We do not ask the person opening it for any information.
@@ -102,7 +102,7 @@ These providers may process information in countries other than yours, including
 |---|---|
 | Account details | While your account exists. Deleted within 30 days after you ask us to delete it. |
 | A company's data (orders, customers, plans, vehicles) | While the company exists. Deleted within 30 days after the owner asks us to delete it. |
-| Driver location history | [90] days after the route, then deleted. The latest position of a vehicle is replaced each time a new one arrives. |
+| Driver location | A vehicle's latest position is replaced each time a new one arrives, and deleted automatically once it is 90 days old. |
 | Sign-in sessions | Until they expire (30 days) or you sign out. |
 | Invitations | Until accepted, declined, revoked or expired, then kept with the company's records. |
 | Feedback | Up to [24] months, then deleted. |

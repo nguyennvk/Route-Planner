@@ -112,6 +112,9 @@ figcaption { margin-bottom: 8px; font-size: 13px; color: var(--ink-muted); }
 
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 26px 16px 16px; color: var(--ink-muted); font-size: 14px; }
 .foot app-brand { color: var(--ink); }
+.foot-links { display: flex; gap: 18px; }
+.foot-links a { color: var(--ink-muted); }
+.foot-links a:hover { color: var(--ink); }
 
 @media (max-width: 1040px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 44px; }

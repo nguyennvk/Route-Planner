@@ -29,6 +29,7 @@ export interface RegisterRequest {
   password: string;
   fullname: string;
   phone: string;
+  acceptTerms: boolean;   // the sign-up checkbox; the API refuses false
 }
 
 export interface Me {

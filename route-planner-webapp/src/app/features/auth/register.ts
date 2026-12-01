@@ -54,6 +54,17 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
         <app-field label="Password" [control]="form.controls.password" hint="8 to 72 characters">
           <input class="input" type="password" formControlName="password" autocomplete="new-password" />
         </app-field>
+        <div class="terms">
+          <label>
+            <input type="checkbox" formControlName="acceptTerms" />
+            <!-- New tab, so reading them doesn't lose what's typed in the form -->
+            <span>I agree to the <a routerLink="/terms" target="_blank">Terms of Service</a> and
+              <a routerLink="/privacy" target="_blank">Privacy Policy</a>, and understand Route Scheduler is a free demo.</span>
+          </label>
+          @if (form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched) {
+            <p class="field-error" role="alert">Please accept the terms to create an account.</p>
+          }
+        </div>
         <button class="btn btn-primary" [disabled]="runner.busy()">{{ runner.busy() ? 'Creating account…' : 'Create account' }}</button>
       </form>
       <p class="switch">Already registered? <a routerLink="/login" [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}">Log in</a></p>
@@ -72,6 +83,9 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
     .role strong { line-height: 1.2; }
     .role input { position: absolute; top: 12px; right: 12px; margin: 0; width: 16px; height: 16px; accent-color: var(--brand); }
     .role:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .terms label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; cursor: pointer; }
+    .terms input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--brand); }
+    .terms .field-error { margin: 6px 0 0 26px; }
     @media (max-width: 400px) { .role-options { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
@@ -99,6 +113,7 @@ export class Register implements OnInit {
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     phone: ['', Validators.required],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+    acceptTerms: [false, Validators.requiredTrue],
   });
 
   ngOnInit(): void {

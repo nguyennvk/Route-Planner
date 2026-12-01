@@ -12,6 +12,8 @@ export const routes: Routes = [
   // The invitation email's link: no guard, so it can say who invited you before you log in or sign up
   { path: 'invite/:token', title: 'Invitation · Route Scheduler', loadComponent: () => import('./features/invite/invite').then((m) => m.Invite) },
   // The customer's tracking link: no guard either, same reason
+  { path: 'terms', title: 'Terms of Service · Route Scheduler', data: { doc: 'terms' }, loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage) },
+  { path: 'privacy', title: 'Privacy Policy · Route Scheduler', data: { doc: 'privacy' }, loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage) },
   { path: 'track/:token', title: 'Track your delivery · Route Scheduler', loadComponent: () => import('./features/track-order/track-order').then((m) => m.TrackOrder) },
   { path: 'app', pathMatch: 'full', title: 'Companies · Route Scheduler', canActivate: [requireLogin], loadComponent: () => import('./features/companies/company-list').then((m) => m.CompanyList) },
   {

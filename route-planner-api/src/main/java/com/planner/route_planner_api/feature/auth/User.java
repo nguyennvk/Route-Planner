@@ -2,6 +2,8 @@ package com.planner.route_planner_api.feature.auth;
 
 import com.planner.route_planner_api.common.persistence.BaseEntity;
 
+import java.time.Instant;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -24,6 +26,10 @@ public class User extends BaseEntity {
     @Column()
     private String phone;
 
+    // Which terms version they agreed to at sign-up, and when (null on accounts created before it was recorded)
+    private String termsVersion;
+    private Instant termsAcceptedAt;
+
     protected User() {}
 
     public User(String email, String passwordHash, String fullName, String phone){
@@ -31,6 +37,11 @@ public class User extends BaseEntity {
         this.passwordHash = passwordHash;
         this.fullName = fullName;
         this.phone = phone;
+    }
+
+    public void acceptTerms(String version, Instant at) {
+        this.termsVersion = version;
+        this.termsAcceptedAt = at;
     }
 
 }

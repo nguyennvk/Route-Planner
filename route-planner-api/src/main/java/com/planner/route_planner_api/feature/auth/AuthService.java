@@ -1,5 +1,7 @@
 package com.planner.route_planner_api.feature.auth;
 
+import java.time.Instant;
+
 import com.planner.route_planner_api.feature.auth.token.JwtProperties;
 
 import java.util.Locale;
@@ -19,6 +21,7 @@ import com.planner.route_planner_api.feature.auth.register.dto.RegisterResponse;
 import com.planner.route_planner_api.feature.auth.token.JwtService;
 import com.planner.route_planner_api.feature.auth.token.RefreshTokenService;
 import com.planner.route_planner_api.rate_limit.RateLimiter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -31,13 +34,15 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final RateLimiter rateLimiter;
     private final String dummyHash; 
+    private final String termsVersion;
 
     public AuthService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder, 
         JwtService jwtService, 
         RefreshTokenService refreshTokenService, JwtProperties jwtProperties,
-        RateLimiter rateLimiter
+        RateLimiter rateLimiter,
+        @Value("${legal.terms-version}") String termsVersion
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -45,6 +50,7 @@ public class AuthService {
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
         this.rateLimiter = rateLimiter;
+        this.termsVersion = termsVersion;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
 
     }
@@ -63,6 +69,8 @@ public class AuthService {
         String passwordHash = passwordEncoder.encode(request.password());
 
         User user = new User(email, passwordHash, request.fullname().trim(), request.phone());
+        // The version comes from our config, not the request: the client only says yes
+        user.acceptTerms(termsVersion, Instant.now());
 
         return RegisterResponse.from(userRepository.save(user));
     }

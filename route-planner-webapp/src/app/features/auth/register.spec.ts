@@ -48,6 +48,7 @@ describe('Register', () => {
     fill('email', 'dana@example.com');
     fill('phone', '+14165550100');
     fill('password', 'long-enough-password');
+    fill('confirmPassword', 'long-enough-password');
     element.querySelector<HTMLInputElement>('[formControlName=acceptTerms]')!.click();
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
 
@@ -71,10 +72,36 @@ describe('Register', () => {
     fill('email', 'olive@example.com');
     fill('phone', '+14165550101');
     fill('password', 'long-enough-password');
+    fill('confirmPassword', 'long-enough-password');
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
     TestBed.inject(HttpTestingController).expectNone('/api/v1/auth/register');
     expect(element.textContent).toContain('Please accept the terms');
+  });
+
+  it('refuses a confirmation that does not match, and rechecks when the password changes', async () => {
+    const { fixture, element } = await render();
+    const fill = (name: string, value: string) => {
+      const input = element.querySelector<HTMLInputElement>(`[formControlName=${name}]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    fill('fullname', 'Olive Owner');
+    fill('email', 'olive@example.com');
+    fill('phone', '+14165550101');
+    fill('confirmPassword', 'long-enough-password');
+    fill('password', 'long-enough-passwor');
+    element.querySelector<HTMLInputElement>('[formControlName=acceptTerms]')!.click();
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const backend = TestBed.inject(HttpTestingController);
+    backend.expectNone('/api/v1/auth/register');
+    expect(element.textContent).toContain("Passwords don't match");
+
+    fill('password', 'long-enough-password');    // fixing the password clears the error on the confirmation
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain("Passwords don't match");
   });
 });

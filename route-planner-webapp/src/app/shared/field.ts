@@ -9,6 +9,7 @@ const MESSAGES: Record<string, (detail: any) => string> = {
   min: (e) => `Must be ${e.min} or more`,
   max: (e) => `Must be ${e.max} or less`,
   pattern: () => 'Not in the expected format',
+  mismatch: () => "Passwords don't match",
   server: (message) => message,
 };
 

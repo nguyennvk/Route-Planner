@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, input, linkedSignal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Api } from '../../core/api';
@@ -16,6 +17,13 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
   { value: 'owner', title: 'I run deliveries', text: 'Set up your company, fleet and routes.', icon: 'building' },
   { value: 'driver', title: 'I drive for a company', text: "Join your company's team and see its shifts.", icon: 'truck' },
 ];
+
+// The confirmation must equal the password field next to it (control.parent is the form group).
+// On the control, not the group, so the error shows under "Confirm password" through app-field
+function sameAsPassword(control: AbstractControl): ValidationErrors | null {
+  const password = control.parent?.get('password')?.value;
+  return control.value && control.value !== password ? { mismatch: true } : null;
+}
 
 @Component({
   selector: 'app-register',
@@ -53,6 +61,9 @@ const ROLE_OPTIONS: { value: SignupRole; title: string; text: string; icon: Icon
         </app-field>
         <app-field label="Password" [control]="form.controls.password" hint="8 to 72 characters">
           <input class="input" type="password" formControlName="password" autocomplete="new-password" />
+        </app-field>
+        <app-field label="Confirm password" [control]="form.controls.confirmPassword">
+          <input class="input" type="password" formControlName="confirmPassword" autocomplete="new-password" />
         </app-field>
         <div class="terms">
           <label>
@@ -113,8 +124,16 @@ export class Register implements OnInit {
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     phone: ['', Validators.required],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+    confirmPassword: ['', [Validators.required, sameAsPassword]],
     acceptTerms: [false, Validators.requiredTrue],
   });
+
+  constructor() {
+    // confirmPassword's check reads password, so re-run it when password changes too:
+    // typing the confirmation first, then fixing the password, must clear "don't match"
+    this.form.controls.password.valueChanges.pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.confirmPassword.updateValueAndValidity());
+  }
 
   ngOnInit(): void {
     const email = this.email();
@@ -126,7 +145,8 @@ export class Register implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const value = this.form.getRawValue();
+    // confirmPassword stays in the browser: it only guards against a typo, the API never needs it
+    const { confirmPassword: _, ...value } = this.form.getRawValue();
     const registerThenLogin = this.api.register(value).pipe(
       switchMap((account) => this.api.login({ email: value.email, password: value.password }).pipe(
         map((tokens) => ({ account, tokens })),

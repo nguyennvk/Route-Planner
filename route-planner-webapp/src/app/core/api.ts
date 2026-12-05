@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import {
-  Address, AddressSuggestion, Company, Customer, CustomerRequest, Depot, Item, ItemRequest, LoginResponse,
+  Address, AddressSuggestion, Company, DemoPlace, DemoSolveRequest, DemoSolveResponse, Customer, CustomerRequest, Depot, Item, ItemRequest, LoginResponse,
   FeedbackRequest, Invitation, Me, InvitationPreview, Member, MemberRole, NewAddress, Order, OrderRequest, OrderStatus, PageResponse, Plan, PlanRequest, PlanRoute, PlanStatus, PlanSummary,
   RegisterRequest, Shift, ShiftRequest, Tracking, Vehicle, VehiclePosition, VehicleRequest, VehicleType,
 } from './models';
@@ -107,6 +107,9 @@ export class Api {
 
   // Public: the landing page's feedback form, no login needed
   sendFeedback(body: FeedbackRequest) { return this.http.post<void>(`${API}/feedback`, body); }
+  // Public: the try-it planner on /demo. Rate-limited per IP; nothing is saved
+  demoSolve(body: DemoSolveRequest) { return this.http.post<DemoSolveResponse>(`${API}/demo/solve`, body); }
+  demoPlaces(query: string) { return this.http.get<DemoPlace[]>(`${API}/demo/places`, { params: { query } }); }
 
   // orders
   orders(companyId: number, query: { date?: string | null; status?: OrderStatus | null; customerId?: number | null; page?: number; size?: number } = {}) {

@@ -54,6 +54,7 @@ import com.planner.route_planner_api.feature.planning.geo_provider.OsrmAPI;
 import com.planner.route_planner_api.feature.planning.geo_provider.OsrmTableResponse;
 import com.planner.route_planner_api.feature.planning.optimizer.Location;
 import com.planner.route_planner_api.feature.planning.optimizer.PlannedVehicle;
+import com.planner.route_planner_api.feature.planning.optimizer.SweepStart;
 import com.planner.route_planner_api.feature.planning.optimizer.VehicleRoutePlan;
 import com.planner.route_planner_api.feature.planning.optimizer.Visit;
 import com.planner.route_planner_api.feature.route.Route;
@@ -168,6 +169,8 @@ public class PlanningService {
             Double[][] longLatList = getLongLatLists(locationList);
             OsrmTableResponse distanceTable = osrmAPI.generateDistanceTable(longLatList[0], longLatList[1]);
             populateDistanceTable(locationList, distanceTable);
+            // Start from a split over the vans, not everything on the first one (see SweepStart for why)
+            SweepStart.apply(plannedVehicles, visits);
 
             VehicleRoutePlan problem = new VehicleRoutePlan(
                 "Route plan for " + companyId + "on" + LocalDate.now().toString(),
@@ -416,7 +419,8 @@ public class PlanningService {
         }
     }
 
-    private static void populateDistanceTable(List<Location> locations, OsrmTableResponse distanceTableResponse){
+    // Package-private: DemoPlanningService builds its travel table the same way
+    static void populateDistanceTable(List<Location> locations, OsrmTableResponse distanceTableResponse){
         for (int i = 0; i < locations.size(); i++){
             Map<Location, Long> locatioDurationnMap = new HashMap<>();
             Map<Location, Long> locationDistanceMap = new HashMap<>();
@@ -431,7 +435,7 @@ public class PlanningService {
         }
     }
 
-    private static Double[][] getLongLatLists(List<Location> locations){
+    static Double[][] getLongLatLists(List<Location> locations){
         List<Double> longitudeList = new ArrayList<Double>();
         List<Double> latitudeList = new ArrayList<Double>();
         for (Location loc : locations){

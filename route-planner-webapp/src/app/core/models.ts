@@ -374,3 +374,26 @@ export interface FeedbackRequest {
   priceAmount: number | null;
   website: string;
 }
+
+// The public demo planner (POST /demo/solve, GET /demo/places): points on a map in, routes out, nothing saved.
+// DemoSolveRequest.java / DemoSolveResponse.java
+export interface DemoPoint { latitude: number; longitude: number; }
+export interface DemoSolveRequest { depot: DemoPoint; stops: DemoPoint[]; vehicles: number; }
+export interface DemoRoute {
+  vehicle: number;              // 1, 2, 3
+  stops: number[];              // indexes into the request's stops, in driving order
+  arrivals: string[];           // "HH:mm", one per stop
+  leaves: string;
+  returns: string;
+  distanceKm: number;
+  minutes: number;
+  geometry: string | null;      // OSRM polyline; null when OSRM couldn't route it
+}
+export interface DemoSolveResponse {
+  routes: DemoRoute[];          // only the vans the solver used
+  unassigned: number[];
+  shiftStart: string;
+  shiftEnd: string;
+  serviceMinutes: number;
+}
+export interface DemoPlace { label: string; latitude: number; longitude: number; }

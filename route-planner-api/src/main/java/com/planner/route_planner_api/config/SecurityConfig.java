@@ -59,6 +59,8 @@ public class SecurityConfig {
                 .requestMatchers("/ws").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/shared/**").permitAll()   // share links: the token is the permission
                 .requestMatchers(HttpMethod.GET, "/api/v1/track/*").permitAll()     // customer's tracking link: same idea, read-only
+                .requestMatchers(HttpMethod.POST, "/api/v1/demo/solve").permitAll()   // the landing page's try-it planner; nothing saved
+                .requestMatchers(HttpMethod.GET, "/api/v1/demo/places").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/feedback").permitAll()   // the landing page's feedback form; FeedbackService limits it
                 // The email link: the token is the permission. Accepting still needs a login (it joins that account)
                 .requestMatchers(HttpMethod.POST, "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()

@@ -34,6 +34,19 @@ public class RateLimitInterceptor implements HandlerInterceptor{
       limitPerMinnute = 10;
       window = 60;
     }
+    else if (path.startsWith("/api/v1/demo/solve")) {
+      // Anonymous and the most expensive call we have (OSRM + a solve), so the tightest limit
+      // 15 per 10 minutes: room for a visitor to try a few variations, not for a script
+      key = "rl:demo:" + request.getRemoteAddr();
+      limitPerMinnute = 15;
+      window = 600;
+    }
+    else if (path.startsWith("/api/v1/demo/places")) {
+      // Each search is a paid Geocodio lookup
+      key = "rl:demo-places:" + request.getRemoteAddr();
+      limitPerMinnute = 20;
+      window = 600;
+    }
     else if (path.startsWith("/api/v1/feedback")) {
       key = "rl:feedback:" + request.getRemoteAddr();
       limitPerMinnute = 5;

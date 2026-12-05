@@ -19,7 +19,8 @@ public class WebConfig implements WebMvcConfigurer {
         "/api/v1/track/**", 
         "/api/v1/addresses/suggestion", 
         "/api/v1/feedback",
-        "/api/v1/auth/login"
+        "/api/v1/auth/login",
+        "/api/v1/demo/**"
       );
   }
 }

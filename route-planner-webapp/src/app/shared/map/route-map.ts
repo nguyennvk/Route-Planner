@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import type { Marker, Popup } from 'maplibre-gl';
 import { DEFAULT_CENTER, MAP_STYLE, MapLibreMap, loadMapLibre } from './maplibre-loader';
 
@@ -35,6 +35,10 @@ export class RouteMap {
   // on for the customer's page, where the van only shows up when it's coming to them and they want to see both
   readonly fitVehicles = input(false);
   readonly highlighted = input<number | null>(null);
+  // Click-to-place (the demo planner): a click on the map itself, not on a pin, emits its coordinates.
+  // While on, the camera only moves when a point is off screen, so it doesn't jump on every click
+  readonly pickable = input(false);
+  readonly pick = output<{ latitude: number; longitude: number }>();
 
   protected readonly failed = signal(false);
   protected readonly summary = computed(() => {
@@ -51,6 +55,7 @@ export class RouteMap {
   private vans = new Map<number, { marker: Marker; element: HTMLElement }>();
   private framed: [number, number][] = [];      // stops, depots and paths from the last draw(), for fitCamera()
   private lastFit = '';
+  private lastFramedCount = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.map?.remove());
@@ -71,6 +76,11 @@ export class RouteMap {
     });
 
     effect(() => {
+      const pickable = this.pickable();
+      if (this.ready()) this.map!.getCanvas().style.cursor = pickable ? 'crosshair' : '';
+    });
+
+    effect(() => {
       const highlighted = this.highlighted();
       if (this.ready()) this.applyHighlight(highlighted);
     });
@@ -88,6 +98,11 @@ export class RouteMap {
       });
       this.map = map;
       map.addControl(new this.maplibre.NavigationControl({ showCompass: false }));
+      map.on('click', (event) => {
+        // Pins are HTML on top of the canvas; a click on one bubbles here too, and shouldn't add a point
+        if (!this.pickable() || (event.originalEvent.target as HTMLElement).tagName !== 'CANVAS') return;
+        this.pick.emit({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+      });
       map.on('load', () => {
         map.addSource(LINE_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         // White casing under each line keeps crossing routes readable
@@ -154,6 +169,11 @@ export class RouteMap {
     const fitKey = bounds.isEmpty() ? '' : bounds.toArray().flat().join();
     if (fitKey && fitKey !== this.lastFit) {
       this.lastFit = fitKey;
+      // While picking, one added or removed point that's already on screen leaves the camera alone;
+      // anything bigger (an example loaded, routes drawn) frames everything as usual
+      const onePointChange = Math.abs(this.framed.length - this.lastFramedCount) === 1;
+      this.lastFramedCount = this.framed.length;
+      if (untracked(this.pickable) && onePointChange && this.framed.every((point) => map.getBounds().contains(point))) return;
       map.fitBounds(bounds, { padding: 56, maxZoom: 14, duration: 0 });
     }
   }

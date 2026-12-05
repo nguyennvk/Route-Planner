@@ -1,0 +1,162 @@
+<header class="top">
+  <a routerLink="/" class="home"><app-brand /></a>
+  @if (session.loggedIn()) {
+    <a routerLink="/app" class="btn btn-small">Open the app</a>
+  } @else {
+    <a routerLink="/register" class="btn btn-primary btn-small">Create a free account</a>
+  }
+</header>
+
+<main class="layout">
+  <section class="panel" aria-label="Plan routes">
+    <h1>Try the route planner</h1>
+    <p class="lead">Add a depot and a few stops, pick how many vans, and see the routes. No account needed, and nothing is saved.</p>
+
+    <!-- Step 1: places -->
+    <div class="step">
+      <h2><span class="num">1</span> {{ depot() ? 'Add stops' : 'Add your depot' }}</h2>
+      <p class="hint">
+        @if (!depot()) {
+          Where the vans start and finish. Search for an address, or click the map.
+        } @else {
+          Search for an address, or click the map to drop a stop.
+        }
+      </p>
+
+      <form class="search" (submit)="search($event)">
+        <input class="input" type="search" name="query" [value]="query()" (input)="query.set($any($event.target).value)"
+               placeholder="e.g. 100 Queen St W, Toronto, ON" aria-label="Address" [disabled]="full()" />
+        <button class="btn" [disabled]="searching() || full() || !query().trim()">
+          <app-icon name="search" [size]="16" /> {{ searching() ? 'Searching…' : 'Find' }}
+        </button>
+      </form>
+
+      @if (searchError(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+      @if (places(); as found) {
+        @if (found.length) {
+          <ul class="places">
+            @for (place of found; track $index) {
+              <li><button type="button" (click)="choosePlace(place)"><app-icon name="pin" [size]="16" /> {{ place.label }}</button></li>
+            }
+          </ul>
+        } @else {
+          <p class="hint">No match. Include the city and province, like the example above, or click the map instead.
+            Address search covers Canada; anywhere else, click the map.</p>
+        }
+      }
+
+      @if (!depot() && !stops().length) {
+        <button type="button" class="btn btn-quiet example" (click)="useExample()">
+          <app-icon name="route" [size]="16" /> Or use example stops in Toronto
+        </button>
+      }
+
+      @if (depot() || stops().length) {
+        <ol class="points">
+          @if (depot(); as d) {
+            <li class="point">
+              <span class="marker depot"><app-icon name="depot" [size]="14" /></span>
+              <span class="name">{{ d.label }}</span>
+              <button type="button" class="btn btn-quiet btn-small btn-icon" (click)="removeDepot()" aria-label="Remove the depot"><app-icon name="close" [size]="14" /></button>
+            </li>
+          }
+          @for (stop of stops(); track $index; let i = $index) {
+            <li class="point">
+              <span class="marker">{{ i + 1 }}</span>
+              <span class="name">{{ stop.label }}</span>
+              <button type="button" class="btn btn-quiet btn-small btn-icon" (click)="removeStop(i)" [attr.aria-label]="'Remove ' + stop.label"><app-icon name="close" [size]="14" /></button>
+            </li>
+          }
+        </ol>
+        <p class="hint count">
+          {{ stops().length }} of {{ maxStops }} stops
+          @if (full()) { &nbsp;·&nbsp;that's the most the demo plans }
+          &nbsp;·&nbsp;<button type="button" class="link" (click)="clearAll()">Clear all</button>
+        </p>
+      }
+    </div>
+
+    <!-- Step 2: vans -->
+    <div class="step">
+      <h2><span class="num">2</span> How many vans?</h2>
+      <div class="vans" role="radiogroup" aria-label="Number of vans">
+        @for (count of vanChoices; track count) {
+          <button type="button" role="radio" [attr.aria-checked]="vehicles() === count" [class.selected]="vehicles() === count" (click)="setVehicles(count)">
+            {{ count }}
+          </button>
+        }
+      </div>
+      <p class="hint">The planner only sends as many as it needs.</p>
+    </div>
+
+    <button type="button" class="btn btn-primary plan" [disabled]="!canPlan() || solving()" (click)="plan()">
+      <app-icon name="route" [size]="18" /> {{ solving() ? 'Planning… this takes a few seconds' : 'Plan routes' }}
+    </button>
+    @if (!canPlan() && !solving()) {
+      <p class="hint center">{{ depot() ? 'Add at least one stop.' : 'Add a depot and at least one stop.' }}</p>
+    }
+    @if (solveError(); as message) {
+      <div class="banner banner-error" role="alert"><app-icon name="alert" [size]="16" /> {{ message }}</div>
+    }
+
+    <!-- Result -->
+    @if (result(); as r) {
+      <section class="result" aria-live="polite">
+        <h2>{{ totalsLine() }}</h2>
+        @if (r.routes.length < vehicles()) {
+          <p class="note">
+            <app-icon name="info" [size]="16" />
+            The planner used {{ r.routes.length }} of {{ vehicles() }} vans. Sending another would only add driving and wages.
+          </p>
+        }
+        @if (overtime(); as late) {
+          <p class="note"><app-icon name="clock" [size]="16" /> {{ late }}</p>
+        }
+        @if (r.unassigned.length) {
+          <p class="note warn"><app-icon name="warning" [size]="16" /> {{ r.unassigned.length }} {{ r.unassigned.length === 1 ? "stop didn't" : "stops didn't" }} fit on any route.</p>
+        }
+
+        @for (route of r.routes; track route.vehicle) {
+          <article class="route" [class.dim]="highlighted() !== null && highlighted() !== route.vehicle"
+                   (mouseenter)="highlighted.set(route.vehicle)" (mouseleave)="highlighted.set(null)">
+            <header>
+              <span class="van" [style.background]="color(route.vehicle).fill" [style.color]="color(route.vehicle).ink">Van {{ route.vehicle }}</span>
+              <span class="facts">{{ routeFacts(route) }}</span>
+            </header>
+            <ol class="run">
+              <li><span class="time">{{ route.leaves }}</span> Leaves the depot</li>
+              @for (index of route.stops; track index; let position = $index) {
+                <li><span class="time">{{ route.arrivals[position] }}</span> {{ position + 1 }}. {{ stopLabel(index) }}</li>
+              }
+              <li><span class="time">{{ route.returns }}</span> Back at the depot</li>
+            </ol>
+          </article>
+        }
+
+        <p class="assumptions">
+          This demo assumes each van works {{ r.shiftStart }}–{{ r.shiftEnd }}, spends {{ r.serviceMinutes }} minutes at each stop,
+          and drives on OpenStreetMap roads without traffic.
+        </p>
+
+        <div class="cta">
+          <h3>Plan your real deliveries</h3>
+          <p>With an account you add customers' time windows, van capacity and shifts, send routes to your drivers' phones,
+            and give customers a live tracking link. It's free while in early access.</p>
+          @if (session.loggedIn()) {
+            <a routerLink="/app" class="btn btn-primary">Open the app <app-icon name="arrow-right" [size]="16" /></a>
+          } @else {
+            <a routerLink="/register" class="btn btn-primary">Create a free account <app-icon name="arrow-right" [size]="16" /></a>
+          }
+        </div>
+      </section>
+    }
+  </section>
+
+  <div class="map-wrap">
+    <app-route-map [depots]="mapDepots()" [looseStops]="mapLooseStops()" [routes]="mapRoutes()"
+                   [highlighted]="highlighted()" [pickable]="!full()" (pick)="pickOnMap($event)" />
+    <p class="map-tip"><app-icon name="pin" [size]="14" /> Click the map to add {{ depot() ? 'a stop' : 'the depot' }}</p>
+  </div>
+</main>

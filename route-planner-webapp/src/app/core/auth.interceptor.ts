@@ -16,7 +16,8 @@ let refreshInFlight: Observable<LoginResponse> | null = null;
 // Plays the role of a servlet filter, but on the way out of the client instead of into the server
 // Share and tracking links work without a login. Sending an expired token there would make Spring answer 401 anyway
 // (a bad bearer token is rejected before permitAll is checked), and the refresh path below would end on /login
-const TOKEN_LINK_PREFIXES = ['/api/v1/shared/', '/api/v1/track/'];
+// The demo planner is public too: a stale token from an old session mustn't break it
+const TOKEN_LINK_PREFIXES = ['/api/v1/shared/', '/api/v1/track/', '/api/v1/demo/'];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (PUBLIC_PATHS.some((path) => req.url.endsWith(path)) || TOKEN_LINK_PREFIXES.some((prefix) => req.url.includes(prefix))) {

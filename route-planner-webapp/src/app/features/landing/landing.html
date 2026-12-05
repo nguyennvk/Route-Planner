@@ -2,6 +2,7 @@
   <header class="nav">
     <a routerLink="/" class="home"><app-brand [onDark]="true" /></a>
     <nav aria-label="Page sections">
+      <a routerLink="/demo">Try it</a>
       <a routerLink="/" fragment="run-sheet">Run sheets</a>
       <a routerLink="/" fragment="how">How it works</a>
       <a routerLink="/" fragment="rules">How it decides</a>
@@ -23,7 +24,7 @@
       <p>Route Scheduler takes your orders, vehicles and shifts, and works out who delivers what, in which order, and when they'll arrive.</p>
       <div class="cta-row">
         <a [routerLink]="session.loggedIn() ? '/app' : '/register'" class="btn btn-accent btn-large">Start planning <app-icon name="arrow-right" [size]="18" /></a>
-        <a routerLink="/" fragment="how" class="btn btn-outline btn-large">See how it works</a>
+        <a routerLink="/demo" class="btn btn-outline btn-large">Try it, no sign-up</a>
       </div>
       @if (!session.loggedIn()) {
         <p class="driver-link">Driving for a company? <a routerLink="/register" [queryParams]="{ role: 'driver' }">Sign up as a driver</a></p>

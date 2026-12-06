@@ -18,6 +18,8 @@ public class OsrmAPI {
     
     private static final Logger log = LoggerFactory.getLogger(OsrmAPI.class);
 
+    private static final String API_KEY_HEADER = "X-API-Key";
+
     private final RestClient restClient;
 
 
@@ -30,10 +32,16 @@ public class OsrmAPI {
         requestFactory.enableCompression(false);
 
         // Built once and reused; every request starts from baseUrl
-        this.restClient = RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
             .baseUrl(props.baseUrl())
-            .requestFactory(requestFactory)
-            .build();
+            .requestFactory(requestFactory);
+
+        // A default header goes on every request this client sends, so the key is set once here, not per call.
+        // It identifies this app to the OSRM server by key rather than by IP: on Render many apps share outbound IPs.
+        if (props.apiKey() != null && !props.apiKey().isBlank()) {
+            builder.defaultHeader(API_KEY_HEADER, props.apiKey());
+        }
+        this.restClient = builder.build();
 
     }
 
